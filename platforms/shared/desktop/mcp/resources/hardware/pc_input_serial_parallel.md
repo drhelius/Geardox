@@ -8,7 +8,7 @@ The machine has one mouse, one joystick, two serial ports and one parallel port,
 |---|---|---|
 | Mouse | PS/2 on the 8042 auxiliary port (IRQ 12), or Microsoft serial on COM1 | Machine setting, applied at reset. None, PS/2 (default) or Serial |
 | Joystick | Game port at 201h | Input setting, applied at once. None, Joystick, Gamepad or Flight stick |
-| COM1, COM2 | 3F8h IRQ 4, 2F8h IRQ 3 | Two 16550A. Nothing on COM2, the serial mouse on COM1 when chosen |
+| COM1, COM2 | 3F8h IRQ 4, 2F8h IRQ 3 | Two 16550A. Each one has nothing (default), a null modem or a modem of a network session (machine setting, applied at reset), or a serial device of the host (applied at once). The serial mouse takes COM1 when chosen |
 | LPT1 | 378h IRQ 7 | Output only. Nothing attached (default) or a Disney Sound Source, a machine setting applied at reset. LPT2 with a Hercules card, whose own port at 3BCh is LPT1 |
 
 The built-in disks load CTMOUSE from `AUTOEXEC.BAT`, which finds either mouse. With no mouse it prints one line at boot.
@@ -99,8 +99,8 @@ Two 16550A UARTs with the 1.8432 MHz clock of the PC serial adapter. SeaBIOS fin
 
 | Port | Base | IRQ | Vector | Attached |
 |---|---|---|---|---|
-| COM1 | 3F8h–3FFh | 4 | 0Ch | The serial mouse when chosen, otherwise nothing |
-| COM2 | 2F8h–2FFh | 3 | 0Bh | Nothing |
+| COM1 | 3F8h–3FFh | 4 | 0Ch | The serial mouse when chosen, otherwise a link, a host device or nothing |
+| COM2 | 2F8h–2FFh | 3 | 0Bh | A link, a host device or nothing |
 
 ### 3.1 Registers
 
@@ -134,9 +134,19 @@ Two 16550A UARTs with the 1.8432 MHz clock of the PC serial adapter. SeaBIOS fin
 - **Overrun:** with the FIFO off a byte arriving over an unread one sets OE and replaces it. With the FIFO on, a byte arriving at a full FIFO is lost.
 - **Nothing attached:** transmitted bytes leave at the line rate and vanish. MSR reads 00h in its input bits.
 
-### 3.3 Debugging
+### 3.3 Host serial devices
 
-- `get_serial_status` shows both ports with the registers, their bits decoded, the divisor and baud rate, the FIFO counts and the IRQ line.
+A port with no mouse and no link can use a serial port or USB serial adapter of the host, chosen in the **Serial Ports** menu or with `--com1` and `--com2`.
+
+- **Format:** the device is asked for the speed and format set by the UART's divisor and LCR. `format_refused` reports a rejected setting or a detected mismatch.
+- **Lines:** DTR, RTS and break are forwarded where the device supports them. CTS, DSR, RI and DCD come from it. With **Handshake Lines** on **Always Ready**, or when the host can't read them, CTS, DSR and DCD are set and RI is clear.
+- **Latency:** data and lines are exchanged once per frame, so a reply can take about one frame more than on a real PC.
+- **Speed:** fast forward and the unthrottled headless speeds wait while data moves.
+- **States:** the device isn't part of a save state. Loading one or rewinding drops the data on its way and can't undo what was sent.
+
+### 3.4 Debugging
+
+- `get_serial_status` shows both ports with the registers, their bits decoded, the divisor and baud rate, the FIFO counts and the IRQ line. `host_device` is null without a host device, otherwise it has its path and state. While connecting or connected it adds byte counts and the lines as the host reads them, and `applied`, the format, when known.
 - Trace `serial.writes` (every register write), `serial.data` (bytes received and sent) and `serial.control` (modem line and IRQ changes). The default is data plus control.
 - Break on the IRQ with `breakpoints` `set` for IRQ 4 or 3, and on the ports with I/O breakpoints at 03F8h–03FFh and 02F8h–02FFh.
 

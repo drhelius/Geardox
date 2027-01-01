@@ -91,7 +91,7 @@ geardox --headless --run "BUILD\TEST.EXE --fast" --exit-on-exit --timeout 60 --n
 
 - **Exit code:** the program's; 124 is a timeout and 255 means GDXDBG could not load the program.
 - **Output:** stdout holds only the program's console output; Geardox's log goes to stderr.
-- **Speed:** headless runs go unthrottled unless `--speed normal` is given.
+- **Speed:** headless runs go unthrottled unless `--speed normal` is given or a host serial device is exchanging data.
 - **Parallel runs:** `--no-write-back` keeps the program's writes in Geardox's save folder, so runs don't share one.
 
 ## Printf Debugging

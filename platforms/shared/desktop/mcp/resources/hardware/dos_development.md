@@ -18,7 +18,7 @@ A test needs no MCP at all:
 geardox --headless --run "BUILD\TEST.EXE -v" --exit-on-exit --timeout 60 project.gdox; echo $?
 ```
 
-Geardox's exit code is the program's, 124 when the timeout passed and 255 when GDXDBG could not load the program. The program's console text is the only thing on stdout, Geardox's log goes to stderr. A headless run is unthrottled unless `--speed normal` is given, and it writes no `config.ini`.
+Geardox's exit code is the program's, 124 when the timeout passed and 255 when GDXDBG could not load the program. The program's console text is the only thing on stdout, Geardox's log goes to stderr. A headless run is unthrottled unless `--speed normal` is given or a host serial device is exchanging data, and it writes no `config.ini`.
 
 ---
 

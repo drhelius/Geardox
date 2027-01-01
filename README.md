@@ -116,6 +116,7 @@ Don't hesitate to report bugs or ask for new features by [opening an issue](http
 - Four IDE positions for hard disks and the CD-ROM drive, with raw, fixed `vhd` and `chd` hard disk images, and blank disk creation.
 - Host folders and ZIP files as FAT16 hard disks, read in place and written back.
 - NE2000 network card with built-in DOS packet and IPX drivers, null modem and Hayes modem serial links, and [network sessions](https://github.com/drhelius/Geardox/wiki/Network-Play) of up to 8 machines over TCP and UDP or RetroArch netplay.
+- COM1 and COM2 on [host serial devices](https://github.com/drhelius/Geardox/wiki/Serial-Devices), including USB serial adapters, on Windows, Linux, BSD and macOS.
 - Keyboard with DOS layouts, PS/2 and serial mice, game port joysticks (standard, Gravis GamePad, CH FlightStick Pro), and up to two gamepads as keyboard and mouse or joystick.
 - [Automatic gamepad mappings](https://github.com/drhelius/Geardox/wiki/Gamepads-Joysticks-and-Mouse#automatic-gamepad-mapping) for hundreds of DOS games, with a visual editor for per-game controls.
 - Per-game [keyboard mapper](https://github.com/drhelius/Geardox/wiki/Keyboard-Mapper), mouse capture, [Game Focus](https://github.com/drhelius/Geardox/wiki/Keyboard#game-focus) and clipboard paste as keystrokes.
