@@ -22,6 +22,7 @@
 #include "application_headless.h"
 #include "config.h"
 #include "emu.h"
+#include "emu_serial.h"
 #include "gui.h"
 #include "debug/gui_debug.h"
 #include "debug/gui_debug_profiler.h"
@@ -139,7 +140,7 @@ void application_headless_mainloop(void)
 
         float target_ms = 16.666f;
 
-        if ((elapsed_ms < target_ms) && !emu_dev_wants_max_speed())
+        if ((elapsed_ms < target_ms) && (!emu_dev_wants_max_speed() || emu_serial_is_busy()))
             SDL_Delay((Uint32)(target_ms - elapsed_ms));
     }
 }

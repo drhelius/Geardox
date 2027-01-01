@@ -48,6 +48,8 @@
 #include "network/serial_link.h"
 #include "network/modem.h"
 #include "../emu_net.h"
+#include "../emu_serial.h"
+#include "../serial_queue.h"
 #include "../net/net_session.h"
 #include "system/serial_ports.h"
 #include "system/uart.h"
@@ -3717,7 +3719,36 @@ json DebugAdapter::GetSerialStatus()
         static const char* const k_modem_modes[] = { "idle", "dialing", "ringing", "online", "online command" };
         int link = ports->GetLinkKind(i);
         const char* attached = (i == 0) && ports->IsMouseAttached() ? "serial mouse" :
-            k_links[link < SERIAL_LINK_KIND_COUNT ? link : 0];
+            (ports->GetCable(i)->IsAttached() ? "host device" : k_links[link < SERIAL_LINK_KIND_COUNT ? link : 0]);
+        static const char* const k_parities[] = { "none", "odd", "even", "mark", "space" };
+        Serial_Queue_Status status;
+        char status_text[160];
+        json host;
+        emu_serial_get_status_text(i, status_text, sizeof(status_text));
+
+        if (emu_serial_get_device(i)[0] != 0)
+            host = {{"device", emu_serial_get_device(i)}, {"state", status_text}};
+
+        if (emu_serial_get_status(i, &status))
+        {
+            host["sent"] = status.sent;
+            host["received"] = status.received;
+            host["output_waiting"] = status.output_waiting;
+            host["input_waiting"] = status.input_waiting;
+            host["output_dropped"] = status.output_dropped;
+            host["input_dropped"] = status.input_dropped;
+            host["format_refused"] = status.format_refused;
+            host["break"] = status.break_active;
+            host["lines"] = {{"dtr", (status.outputs & k_serial_cable_dtr) != 0},
+                {"rts", (status.outputs & k_serial_cable_rts) != 0}, {"cts", (status.inputs & k_serial_cable_cts) != 0},
+                {"dsr", (status.inputs & k_serial_cable_dsr) != 0}, {"ri", (status.inputs & k_serial_cable_ri) != 0},
+                {"dcd", (status.inputs & k_serial_cable_dcd) != 0}};
+
+            if (status.applied.baud != 0)
+                host["applied"] = {{"baud", status.applied.baud}, {"data_bits", status.applied.data_bits},
+                    {"parity", k_parities[status.applied.parity % 5]}, {"stop_bits", status.applied.stop_half_bits / 2.0}};
+        }
+
         char name[8];
         snprintf(name, sizeof(name), "COM%d", i + 1);
 
@@ -3757,6 +3788,7 @@ json DebugAdapter::GetSerialStatus()
                 {"tx_count", state->tx_count}, {"rx_trigger", k_rx_trigger_levels[state->fcr >> 6]},
                 {"rbr", Hex(state->rbr, 2)}, {"shift_register_full", state->tsr_full}}},
             {"pending", {{"thr_empty", state->thre_pending}, {"timeout", state->timeout_pending}}},
+            {"host_device", host},
             {"link", link == SERIAL_LINK_NONE ? json() : json({{"buffered", ports->GetLink(i)->GetState()->rx_count},
                 {"dropped", ports->GetLink(i)->GetState()->dropped},
                 {"modem", link == SERIAL_LINK_MODEM ? json(k_modem_modes[ports->GetLink(i)->GetModem()->GetState()->mode % 5]) :

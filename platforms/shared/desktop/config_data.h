@@ -70,6 +70,13 @@ enum config_FloppyChanges
     config_FloppyChanges_Count = 3
 };
 
+enum config_SerialLines
+{
+    config_SerialLines_Device = 0,
+    config_SerialLines_Ready = 1,
+    config_SerialLines_Count = 2
+};
+
 struct config_Emulator
 {
     bool maximized;
@@ -152,6 +159,12 @@ struct config_Network
     std::string password;
     int machines;
     std::string recent[config_max_recent_hosts];
+};
+
+struct config_Serial
+{
+    std::string device[2];
+    int lines[2];
 };
 
 struct config_Machine
@@ -479,6 +492,7 @@ EXTERN config_FileDialogs config_file_dialogs;
 EXTERN config_Machine config_machine;
 EXTERN config_Game config_game;
 EXTERN config_Network config_network;
+EXTERN config_Serial config_serial;
 EXTERN config_Video config_video;
 EXTERN config_Audio config_audio;
 EXTERN config_Rewind config_rewind;

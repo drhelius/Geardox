@@ -145,6 +145,8 @@ SOURCES_CXX := \
     $(DESKTOP_SRC_DIR)/midi_port.cpp \
     $(DESKTOP_SRC_DIR)/emu_midi.cpp \
     $(DESKTOP_SRC_DIR)/emu_net.cpp \
+    $(DESKTOP_SRC_DIR)/emu_serial.cpp \
+    $(DESKTOP_SRC_DIR)/serial_queue.cpp \
     $(DESKTOP_SRC_DIR)/gui_network.cpp \
     $(DESKTOP_SRC_DIR)/net/net_session.cpp \
     $(DESKTOP_SRC_DIR)/emu_synth.cpp \

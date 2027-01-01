@@ -101,7 +101,7 @@ void display_frame_throttle(void)
 {
     Uint64 frame_time_end = SDL_GetPerformanceCounter();
 
-    if (config_emulator.ffwd)
+    if (emu_is_ffwd())
     {
         static const double speeds[] = { 1.5, 2.0, 2.5, 3.0 };
         int speed = config_emulator.ffwd_speed;
@@ -156,7 +156,7 @@ bool display_should_run_emu_frame(void)
         display_use_vsync_if_enabled();
 
     if (config_video.sync_mode == config_VideoSync_Fixed && last_vsync_state >= 1 && !emu_is_empty() && !emu_is_paused()
-        && !emu_is_debug_idle() && emu_is_audio_open() && !config_emulator.ffwd && display_should_use_vsync())
+        && !emu_is_debug_idle() && emu_is_audio_open() && !emu_is_ffwd() && display_should_use_vsync())
     {
         if (last_vsync_state > 1)
             display_check_swap_divider();
@@ -193,7 +193,7 @@ bool display_should_use_vsync(void)
 
 void display_use_vsync_if_enabled(void)
 {
-    if (config_emulator.ffwd && !rewind_is_active())
+    if (emu_is_ffwd() && !rewind_is_active())
     {
         display_disable_vsync();
         return;
@@ -231,7 +231,7 @@ void display_update_vsync_state(void)
         return;
     }
 
-    if (config_video.sync_mode != config_VideoSync_Disabled && !config_emulator.ffwd && !emu_is_empty())
+    if (config_video.sync_mode != config_VideoSync_Disabled && !emu_is_ffwd() && !emu_is_empty())
     {
         int current_state = display_should_use_vsync() ? display_get_swap_divider() : 0;
 
@@ -332,7 +332,7 @@ bool display_is_vsync_forced_off(void)
 
 bool display_is_vsync_pacing(void)
 {
-    return config_video.sync_mode == config_VideoSync_Fixed && last_vsync_state >= 1 && !config_emulator.ffwd;
+    return config_video.sync_mode == config_VideoSync_Fixed && last_vsync_state >= 1 && !emu_is_ffwd();
 }
 
 float display_get_audio_ratio(void)

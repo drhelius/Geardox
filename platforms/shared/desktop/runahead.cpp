@@ -22,6 +22,7 @@
 #include "config.h"
 #include "geardox.h"
 #include "drive/fdc.h"
+#include "system/serial_ports.h"
 #include "gui_notifications.h"
 
 #define RUNAHEAD_IMPORT
@@ -101,7 +102,7 @@ int runahead_get_frames(void)
     if (frames <= 0)
         runahead_requested = 0;
 
-    if ((frames <= 0) || config_emulator.ffwd || config_debug.debug || emu_is_vgm_recording())
+    if ((frames <= 0) || emu_is_ffwd() || config_debug.debug || emu_is_vgm_recording())
         return 0;
 
     for (int drive = 0; drive < FDC_DRIVES; drive++)
@@ -162,6 +163,7 @@ void runahead_run(int frames, u8* frame_buffer, s16* sample_buffer, int* sample_
     MidiOut::MidiOut_Capture capture = midi->GetCapture();
     midi->SetCapture(MidiOut::MIDI_OUT_CAPTURE_OFF);
     core->GetNetworkPort()->SetSpeculative(true);
+    core->GetSerialPorts()->BeginSpeculation();
 
     for (int i = 0; i < frames; i++)
     {
@@ -174,6 +176,7 @@ void runahead_run(int frames, u8* frame_buffer, s16* sample_buffer, int* sample_
     {
         midi->SetCapture(capture);
         core->GetNetworkPort()->SetSpeculative(false);
+        core->GetSerialPorts()->EndSpeculation(core->GetScheduler()->GetClocks());
         return;
     }
 
@@ -196,6 +199,7 @@ void runahead_run(int frames, u8* frame_buffer, s16* sample_buffer, int* sample_
 
     midi->SetCapture(capture);
     core->GetNetworkPort()->SetSpeculative(false);
+    core->GetSerialPorts()->EndSpeculation(core->GetScheduler()->GetClocks());
 }
 
 static double get_elapsed_time(Uint64 start)

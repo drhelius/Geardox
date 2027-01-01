@@ -44,6 +44,7 @@
 #include "media/media_file.h"
 #include "emu_hard_disk.h"
 #include "emu_net.h"
+#include "emu_serial.h"
 #include "emu_midi.h"
 #include "emu_synth.h"
 #include "events.h"
@@ -201,6 +202,7 @@ bool emu_init(bool host_audio)
         sound_queue_init();
 
     emu_net_init();
+    emu_serial_init();
 
     if (emu_host_audio_enabled)
         emu_midi_init();
@@ -291,6 +293,7 @@ void emu_destroy(void)
     runahead_destroy();
     rewind_destroy();
     SafeDelete(mcp_manager);
+    emu_serial_destroy();
     emu_net_destroy();
     emu_midi_destroy();
     sound_queue_destroy();
@@ -327,6 +330,7 @@ void emu_update(void)
         return;
 
     input_macro_update(Input_Macro_Owner_GUI);
+    emu_serial_update();
 
 #if defined(GDOX_ENABLE_PHYSICAL_CDROM)
     if (geardox->GetMedia()->HasPhysicalCdRomError())
@@ -403,6 +407,7 @@ void emu_update(void)
 
             emu_midi_begin_frame();
             rewind_commit_seek();
+            emu_serial_begin_frame();
 
             GdbTarget::BreakpointScope breakpoints(gdb_target);
             GDOX_Run_Result result = geardox->RunToFrame(emu_frame_buffer, audio_buffer, &sample_count, &debug_run);
@@ -442,6 +447,7 @@ void emu_update(void)
     {
         emu_midi_begin_frame();
         rewind_commit_seek();
+        emu_serial_begin_frame();
 
         GDOX_Run_Result result = GDOX_RUN_NOT_READY;
         int runahead = geardox->GetFirmware()->IsReady() ? runahead_get_frames() : 0;
@@ -465,6 +471,8 @@ void emu_update(void)
 
     if (frame_executed)
     {
+        emu_serial_end_frame();
+
         if (frame_completed)
         {
             emu_frame_counter++;
@@ -882,6 +890,11 @@ bool emu_is_paused(void)
 bool emu_is_debug_idle(void)
 {
     return config_debug.debug && emu_debug_command == Debug_Command_None;
+}
+
+bool emu_is_ffwd(void)
+{
+    return config_emulator.ffwd && !emu_serial_is_busy();
 }
 
 bool emu_is_empty(void)

@@ -44,6 +44,9 @@
 #include "gui_game.h"
 #include "gui_network.h"
 #include "emu_net.h"
+#include "emu_serial.h"
+#include "serial_device.h"
+#include "system/serial_ports.h"
 #include "gui_dos.h"
 #include "ogl_renderer.h"
 #include "ogl_shader_chain.h"
@@ -83,11 +86,14 @@ static const GuiColor& machine_descriptor_color = violet;
 static const GuiColor& machine_database_color = cornflower;
 static config_Machine* menu_settings = &config_machine;
 static std::vector<MidiPortInfo> midi_ports;
+static char serial_path_text[512] = "";
 static bool midi_ports_pending = false;
 static const GuiColor& service_mcp_http_color = green;
 static const GuiColor& service_mcp_stdio_color = amber;
 static const GuiColor& midi_playing_color = green;
 static const GuiColor& midi_stopped_color = red;
+static const GuiColor& serial_connected_color = green;
+static const GuiColor& serial_stopped_color = red;
 static const GuiColor& ultrasnd_imported_color = green;
 static const GuiColor& ultrasnd_missing_color = red;
 static const char* const k_voodoo_cards[GDOX_VOODOO_COUNT] = { "No 3D Card", "3dfx Voodoo Graphics", "3dfx Voodoo2", "3dfx Voodoo2 SLI" };
@@ -112,6 +118,10 @@ static bool menu_machine_video(void);
 static bool menu_machine_mouse(void);
 static bool menu_machine_network(void);
 static bool menu_machine_serial_ports(void);
+static void menu_machine_serial_host(int port, bool enabled);
+static void menu_machine_serial_device(int port, bool enabled);
+static void menu_machine_serial_path(bool enabled);
+static void menu_machine_serial_lines(int port, bool enabled);
 static bool menu_machine_network_choice(const char* name, const char* id, const char* key, int count, const int* values,
     const char* const* labels, int* setting, int base, bool enabled);
 static bool menu_machine_cdrom_drive(void);
@@ -1800,7 +1810,9 @@ static bool menu_machine_serial_ports(void)
 
     for (int i = 0; i < 2; i++)
     {
-        if ((i == 0) && (menu_settings->mouse == GDOX_MOUSE_SERIAL))
+        bool mouse = (i == 0) && (menu_settings->mouse == GDOX_MOUSE_SERIAL);
+
+        if (mouse && !emu_serial_is_attached(i))
         {
             ImGui::BeginDisabled();
             ImGui::MenuItem("COM1", "Serial Mouse");
@@ -1808,13 +1820,176 @@ static bool menu_machine_serial_ports(void)
             continue;
         }
 
-        if (menu_machine_network_choice(k_names[i], k_ids[i], k_keys[i], SERIAL_LINK_KIND_COUNT, k_links, k_link_labels,
+        if (!begin_game_menu(k_names[i], emu_game_get_source("network", k_keys[i])))
+            continue;
+
+        ImGui::BeginDisabled(mouse);
+
+        if (menu_machine_network_choice(NULL, k_ids[i], k_keys[i], SERIAL_LINK_KIND_COUNT, k_links, k_link_labels,
             &menu_settings->com_link[i], base->com_link[i], true))
             changed = true;
+
+        ImGui::EndDisabled();
+        ImGui::Separator();
+        menu_machine_serial_host(i, !mouse && (menu_settings->com_link[i] == SERIAL_LINK_NONE));
+        ImGui::EndMenu();
     }
 
     ImGui::EndMenu();
     return changed;
+}
+
+static void menu_machine_serial_host(int port, bool enabled)
+{
+    if (ImGui::IsWindowAppearing())
+        snprintf(serial_path_text, sizeof(serial_path_text), "%s", emu_serial_get_device(port));
+
+    ImGui::PushID(port);
+    menu_machine_serial_device(port, enabled);
+    menu_machine_serial_path(enabled);
+    menu_machine_serial_lines(port, enabled);
+    ImGui::Separator();
+
+    bool waiting = emu_serial_is_waiting(port);
+    bool edited = strcmp(serial_path_text, emu_serial_get_device(port)) != 0;
+
+    if (ImGui::MenuItem("Connect", NULL, false, enabled && (!waiting || edited) && (serial_path_text[0] != 0)))
+    {
+        if (edited)
+            emu_serial_set_device(port, serial_path_text);
+        else
+            emu_serial_connect(port);
+    }
+
+    if (ImGui::MenuItem("Disconnect", NULL, false, waiting))
+        emu_serial_disconnect(port);
+
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Frees the device for other programs. It stays selected.");
+
+    ImGui::Separator();
+
+    char status[160];
+    emu_serial_get_status_text(port, status, sizeof(status));
+    ImGui::TextColored(emu_serial_is_attached(port) ? serial_connected_color : serial_stopped_color, "%s", status);
+    ImGui::PopID();
+}
+
+static void menu_machine_serial_device(int port, bool enabled)
+{
+    static std::vector<SerialDeviceInfo> devices;
+
+    if (!ImGui::BeginMenu("Host Device", enabled))
+        return;
+
+    if (ImGui::IsWindowAppearing())
+        SerialDevice::ListDevices(devices);
+
+    std::string current = emu_serial_get_device(port);
+    const char* preview = current.empty() ? "None" : current.c_str();
+    int selected = -1;
+
+    for (int i = 0; i < (int)devices.size(); i++)
+    {
+        if (devices[i].path == current)
+        {
+            selected = i;
+            preview = devices[i].name.c_str();
+        }
+    }
+
+    float text_width = MAX(ImGui::CalcTextSize("None").x, ImGui::CalcTextSize(preview).x);
+
+    for (int i = 0; i < (int)devices.size(); i++)
+        text_width = MAX(text_width, ImGui::CalcTextSize(devices[i].name.c_str()).x);
+
+    ImGui::PushItemWidth(gui_get_combo_width(text_width));
+
+    if (ImGui::BeginCombo("##serial_device", preview))
+    {
+        if (ImGui::Selectable("None", current.empty()))
+        {
+            emu_serial_set_device(port, "");
+            serial_path_text[0] = 0;
+        }
+
+        for (int i = 0; i < (int)devices.size(); i++)
+        {
+            ImGui::PushID(i);
+
+            if (ImGui::Selectable(devices[i].name.c_str(), i == selected))
+            {
+                emu_serial_set_device(port, devices[i].path.c_str());
+                snprintf(serial_path_text, sizeof(serial_path_text), "%s", devices[i].path.c_str());
+            }
+
+            ImGui::PopID();
+        }
+
+        if (!current.empty() && (selected < 0))
+            ImGui::Selectable(preview, true, ImGuiSelectableFlags_Disabled);
+
+        ImGui::EndCombo();
+    }
+    else if (ImGui::IsItemHovered())
+    {
+        ImGui::BeginTooltip();
+        ImGui::Text("A serial port or USB serial adapter of this computer.");
+        ImGui::Text("Applies immediately, to all games.");
+        ImGui::Text("Some boards restart when their port is opened.");
+        ImGui::EndTooltip();
+    }
+
+    ImGui::PopItemWidth();
+    ImGui::EndMenu();
+}
+
+static void menu_machine_serial_path(bool enabled)
+{
+    if (!ImGui::BeginMenu("Device Path", enabled))
+        return;
+
+#if defined(_WIN32)
+    const char* hint = "COM3";
+#else
+    const char* hint = "/dev/...";
+#endif
+
+    ImGui::PushItemWidth(350);
+    ImGui::InputTextWithHint("##serial_path", hint, serial_path_text, sizeof(serial_path_text),
+        ImGuiInputTextFlags_AutoSelectAll);
+    ImGui::PopItemWidth();
+
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::BeginTooltip();
+        ImGui::Text("For a device that isn't in the list.");
+        ImGui::Text("Choose Connect to open it.");
+        ImGui::EndTooltip();
+    }
+
+    ImGui::EndMenu();
+}
+
+static void menu_machine_serial_lines(int port, bool enabled)
+{
+    if (!ImGui::BeginMenu("Handshake Lines", enabled))
+        return;
+
+    const char* lines = "From Device\0Always Ready\0\0";
+    ImGui::PushItemWidth(get_combo_items_width(lines));
+    ImGui::Combo("##serial_lines", &config_serial.lines[port], lines);
+    ImGui::PopItemWidth();
+
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::BeginTooltip();
+        ImGui::Text("From Device: programs see its CTS, DSR, RI and DCD.");
+        ImGui::Text("Always Ready: for cables with only the data wires.");
+        ImGui::EndTooltip();
+    }
+
+    ImGui::EndMenu();
 }
 
 static bool menu_machine_network_choice(const char* name, const char* id, const char* key, int count, const int* values,

@@ -532,6 +532,9 @@
     <ClCompile Include="..\shared\desktop\emu_synth.cpp" />
     <ClCompile Include="..\shared\desktop\midi_port.cpp" />
     <ClCompile Include="..\shared\desktop\midi_port_win32.cpp" />
+    <ClCompile Include="..\shared\desktop\emu_serial.cpp" />
+    <ClCompile Include="..\shared\desktop\serial_device_win32.cpp" />
+    <ClCompile Include="..\shared\desktop\serial_queue.cpp" />
     <ClCompile Include="..\shared\desktop\midi_queue.cpp" />
     <ClCompile Include="..\shared\desktop\sound_queue.cpp" />
     <ClCompile Include="..\shared\desktop\application.cpp" />
@@ -834,6 +837,9 @@
     <ClInclude Include="..\shared\desktop\net\net_session.h" />
     <ClInclude Include="..\shared\desktop\net\net_socket.h" />
     <ClInclude Include="..\shared\desktop\midi_port.h" />
+    <ClInclude Include="..\shared\desktop\emu_serial.h" />
+    <ClInclude Include="..\shared\desktop\serial_device.h" />
+    <ClInclude Include="..\shared\desktop\serial_queue.h" />
     <ClInclude Include="..\shared\desktop\midi_queue.h" />
     <ClInclude Include="..\shared\desktop\sound_queue.h" />
     <ClInclude Include="..\shared\desktop\single_instance.h" />
@@ -1052,7 +1058,7 @@
       <WarningLevel>Level3</WarningLevel>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>SDL3.lib;opengl32.lib;glu32.lib;Shell32.lib;winmm.lib;ws2_32.lib;iphlpapi.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SDL3.lib;opengl32.lib;glu32.lib;Shell32.lib;winmm.lib;advapi32.lib;ws2_32.lib;iphlpapi.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>dependencies\SDL3\lib\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <DataExecutionPrevention>true</DataExecutionPrevention>
       <GenerateDebugInformation>false</GenerateDebugInformation>
@@ -1097,7 +1103,7 @@
       <WarningLevel>Level3</WarningLevel>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>SDL3.lib;opengl32.lib;glu32.lib;Shell32.lib;winmm.lib;ws2_32.lib;iphlpapi.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SDL3.lib;opengl32.lib;glu32.lib;Shell32.lib;winmm.lib;advapi32.lib;ws2_32.lib;iphlpapi.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>dependencies\SDL3\lib\arm64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <DataExecutionPrevention>true</DataExecutionPrevention>
       <GenerateDebugInformation>false</GenerateDebugInformation>
@@ -1141,7 +1147,7 @@
       <ProgramDataBaseFileName>$(IntDir)vc$(PlatformToolsetVersion).pdb</ProgramDataBaseFileName>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>SDL3.lib;opengl32.lib;glu32.lib;Shell32.lib;winmm.lib;ws2_32.lib;iphlpapi.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SDL3.lib;opengl32.lib;glu32.lib;Shell32.lib;winmm.lib;advapi32.lib;ws2_32.lib;iphlpapi.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>dependencies\SDL3\lib\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <DataExecutionPrevention>true</DataExecutionPrevention>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -1181,7 +1187,7 @@
       <ProgramDataBaseFileName>$(IntDir)vc$(PlatformToolsetVersion).pdb</ProgramDataBaseFileName>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>SDL3.lib;opengl32.lib;glu32.lib;Shell32.lib;winmm.lib;ws2_32.lib;iphlpapi.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SDL3.lib;opengl32.lib;glu32.lib;Shell32.lib;winmm.lib;advapi32.lib;ws2_32.lib;iphlpapi.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>dependencies\SDL3\lib\arm64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <DataExecutionPrevention>true</DataExecutionPrevention>
       <GenerateDebugInformation>true</GenerateDebugInformation>

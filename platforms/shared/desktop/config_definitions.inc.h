@@ -284,6 +284,11 @@ static inline void process(config_Operation operation)
     CONFIG_INT_RANGE("Network", "Machines", config_network.machines, 8, 2, 8);
     CONFIG_STRING_ARRAY("Network", "Recent%d", config_network.recent, config_max_recent_hosts, "");
 
+    CONFIG_STRING("Serial", "COM1Device", config_serial.device[0], "");
+    CONFIG_STRING("Serial", "COM2Device", config_serial.device[1], "");
+    CONFIG_INT_RANGE("Serial", "COM1Lines", config_serial.lines[0], config_SerialLines_Device, 0, config_SerialLines_Count - 1);
+    CONFIG_INT_RANGE("Serial", "COM2Lines", config_serial.lines[1], config_SerialLines_Device, 0, config_SerialLines_Count - 1);
+
     // File dialogs
     CONFIG_STRING("FileDialogs", "ROM", config_file_dialogs.rom, "");
     CONFIG_STRING("FileDialogs", "States", config_file_dialogs.states, "");

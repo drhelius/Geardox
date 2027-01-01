@@ -552,7 +552,18 @@ static void draw_uart(SerialPorts* ports, int index)
     u8 lsr = uart->GetLineStatus();
     u8 iir = uart->GetInterruptIdentification();
     u32 divisor = uart->GetDivisor();
+    static const char* const k_links[SERIAL_LINK_KIND_COUNT] = { "NOTHING ATTACHED", "NULL MODEM", "MODEM" };
     bool mouse = (index == 0) && ports->IsMouseAttached();
+    bool cable = ports->GetCable(index)->IsAttached();
+    int link = ports->GetLinkKind(index);
+    const char* device = mouse ? "SERIAL MOUSE" : (cable ? "HOST DEVICE" : k_links[link < SERIAL_LINK_KIND_COUNT ? link : 0]);
+    int data_bits = 5 + (state->lcr & 0x03);
+    char parity = (state->lcr & 0x10) != 0 ? 'E' : 'O';
+
+    if ((state->lcr & 0x08) == 0)
+        parity = 'N';
+    else if ((state->lcr & 0x20) != 0)
+        parity = (state->lcr & 0x10) != 0 ? 'S' : 'M';
 
     ImGui::TextColored(cyan, "COM%d $%03X IRQ %d", index + 1, k_serial_ports_base[index], k_serial_ports_irq[index]);
     ImGui::Separator();
@@ -566,13 +577,13 @@ static void draw_uart(SerialPorts* ports, int index)
 
     ImGui::TableNextRow();
     gui_debug_grid_label("DEVICE");
-    ImGui::TextColored(mouse ? orange : gray, "%s", mouse ? "SERIAL MOUSE" : "NOTHING ATTACHED");
+    ImGui::TextColored(mouse || cable || (link != SERIAL_LINK_NONE) ? orange : gray, "%s", device);
 
     ImGui::TableNextRow();
     gui_debug_grid_label("LINE");
     ImGui::TextColored(white, "%u bps", k_uart_clock / (16 * divisor)); ImGui::SameLine(0.0f, space);
-    ImGui::TextColored(white, "%d%c%s", 5 + (state->lcr & 0x03), (state->lcr & 0x08) == 0 ? 'N' :
-        ((state->lcr & 0x10) != 0 ? 'E' : 'O'), (state->lcr & 0x04) != 0 ? "2" : "1");
+    ImGui::TextColored(white, "%d%c%s", data_bits, parity, (state->lcr & 0x04) == 0 ? "1" :
+        (data_bits == 5 ? "1.5" : "2"));
 
     ImGui::TableNextRow();
     gui_debug_grid_label("IER");

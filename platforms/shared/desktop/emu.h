@@ -157,6 +157,7 @@ EXTERN void emu_set_mouse_delta(int x, int y);
 EXTERN void emu_set_mouse_buttons(u8 buttons);
 EXTERN void emu_clear_mouse(void);
 EXTERN void emu_pause(void);
+EXTERN bool emu_is_ffwd(void);
 EXTERN void emu_resume(void);
 EXTERN bool emu_is_paused(void);
 EXTERN bool emu_is_debug_idle(void);
