@@ -272,6 +272,7 @@ SOURCES_CXX := \
     $(SRC_DIR)/system/mc146818.cpp \
     $(SRC_DIR)/system/uart.cpp \
     $(SRC_DIR)/system/serial_ports.cpp \
+    $(SRC_DIR)/system/serial_cable.cpp \
     $(SRC_DIR)/network/ne2000.cpp \
     $(SRC_DIR)/network/network_port.cpp \
     $(SRC_DIR)/network/net_switch.cpp \

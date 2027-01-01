@@ -132,6 +132,7 @@ SOURCES_CXX :=  $(DEPS_DIR)/bochs_fpu/bochs_fpu.cpp \
                 $(SOURCE_DIR)/system/mc146818.cpp \
                 $(SOURCE_DIR)/system/uart.cpp \
                 $(SOURCE_DIR)/system/serial_ports.cpp \
+                $(SOURCE_DIR)/system/serial_cable.cpp \
                 $(SOURCE_DIR)/network/ne2000.cpp \
                 $(SOURCE_DIR)/network/network_port.cpp \
                 $(SOURCE_DIR)/network/net_switch.cpp \

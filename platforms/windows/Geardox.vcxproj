@@ -85,6 +85,7 @@
     <ClCompile Include="..\..\src\system\mc146818.cpp" />
     <ClCompile Include="..\..\src\system\uart.cpp" />
     <ClCompile Include="..\..\src\system\serial_ports.cpp" />
+    <ClCompile Include="..\..\src\system\serial_cable.cpp" />
     <ClCompile Include="..\..\src\network\ne2000.cpp" />
     <ClCompile Include="..\..\src\network\network_port.cpp" />
     <ClCompile Include="..\..\src\network\net_switch.cpp" />
@@ -689,6 +690,7 @@
     <ClInclude Include="..\..\src\system\uart.h" />
     <ClInclude Include="..\..\src\system\uart_inline.h" />
     <ClInclude Include="..\..\src\system\serial_ports.h" />
+    <ClInclude Include="..\..\src\system\serial_cable.h" />
     <ClInclude Include="..\..\src\network\ne2000.h" />
     <ClInclude Include="..\..\src\network\ne2000_inline.h" />
     <ClInclude Include="..\..\src\network\network_port.h" />

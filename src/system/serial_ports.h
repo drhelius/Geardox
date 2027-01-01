@@ -22,6 +22,7 @@
 
 #include <iostream>
 #include "../common/common.h"
+#include "serial_cable.h"
 
 #define SERIAL_PORTS 2
 
@@ -46,6 +47,15 @@ public:
     void PollLinks(u64 clocks);
     SerialLink* GetLink(int index);
     int GetLinkKind(int index) const;
+    bool IsPortFree(int index) const;
+    void AttachCable(int index, u64 clocks);
+    void DetachCable(int index);
+    void SetCableInputs(int index, u8 inputs);
+    void ReceiveCable(int index, const u8* data, u32 size, u32 waiting, u64 clocks);
+    void FlushCables(u64 clocks);
+    void BeginSpeculation();
+    void EndSpeculation(u64 clocks);
+    SerialCable* GetCable(int index);
     void SetTraceLogger(TraceLogger* trace_logger);
     void SetMouse(bool attached);
     void Reset();
@@ -66,6 +76,13 @@ private:
     int GetIndex(u16 port) const;
     void Synchronize(u64 clocks);
     u64 GetNextClocks() const;
+    void HandleUART(int index, u64 clocks);
+    void HandleCable(int index, u64 clocks);
+    SerialCable::SerialCable_Format GetCableFormat(int index) const;
+    void BeginCableWrite(int index, u8 reg);
+    void EndCableWrite(int index, u8 reg, bool idle, u64 clocks);
+    void FlushCable(int index, u64 clocks);
+    void LoadCables();
     void Transmitted(int index, u8 value, u64 clocks);
     void UpdateModemLines(int index, u64 clocks);
     void UpdateIRQ();
@@ -77,6 +94,7 @@ private:
 private:
     UART* m_uart[SERIAL_PORTS];
     SerialLink* m_links[SERIAL_PORTS];
+    SerialCable* m_cables[SERIAL_PORTS];
     NetworkPort* m_port;
     SerialMouse* m_mouse;
     PIC* m_pic;

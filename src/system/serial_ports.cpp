@@ -39,6 +39,7 @@ SerialPorts::SerialPorts()
     {
         m_uart[i] = new UART();
         m_links[i] = new SerialLink();
+        m_cables[i] = new SerialCable();
         m_irq[i] = false;
         m_modem_outputs[i] = 0;
     }
@@ -52,6 +53,7 @@ SerialPorts::~SerialPorts()
     {
         SafeDelete(m_uart[i]);
         SafeDelete(m_links[i]);
+        SafeDelete(m_cables[i]);
     }
 
     SafeDelete(m_mouse);
@@ -108,6 +110,88 @@ int SerialPorts::GetLinkKind(int index) const
     return m_links[index]->GetKind();
 }
 
+bool SerialPorts::IsPortFree(int index) const
+{
+    return (m_links[index]->GetKind() == SERIAL_LINK_NONE) && !((index == 0) && m_mouse_attached);
+}
+
+void SerialPorts::AttachCable(int index, u64 clocks)
+{
+    m_cables[index]->Attach();
+    m_cables[index]->StartCharacter(GetCableFormat(index));
+    FlushCable(index, clocks);
+}
+
+void SerialPorts::DetachCable(int index)
+{
+    m_cables[index]->Detach();
+
+    if (IsPortFree(index))
+        m_uart[index]->SetModemInputs(0);
+
+    UpdateIRQ();
+    UpdateEvent();
+}
+
+void SerialPorts::SetCableInputs(int index, u8 inputs)
+{
+    SerialCable* cable = m_cables[index];
+
+    if (!cable->IsAttached() || (inputs == cable->GetInputs()))
+        return;
+
+    cable->SetInputs(inputs);
+    m_uart[index]->SetModemInputs(inputs);
+    UpdateIRQ();
+}
+
+void SerialPorts::ReceiveCable(int index, const u8* data, u32 size, u32 waiting, u64 clocks)
+{
+    SerialCable* cable = m_cables[index];
+
+    if (!cable->IsAttached())
+        return;
+
+    cable->Receive(data, size, clocks);
+    cable->SetBacklog(waiting, m_uart[index]->GetCharacterClocks(), GDOX_MACHINE_CLOCK_RATE);
+    UpdateEvent();
+}
+
+void SerialPorts::FlushCables(u64 clocks)
+{
+    for (int i = 0; i < SERIAL_PORTS; i++)
+    {
+        if (m_cables[i]->IsAttached())
+            FlushCable(i, clocks);
+    }
+}
+
+void SerialPorts::BeginSpeculation()
+{
+    for (int i = 0; i < SERIAL_PORTS; i++)
+    {
+        if (m_cables[i]->IsAttached())
+            m_cables[i]->BeginSpeculation();
+    }
+}
+
+void SerialPorts::EndSpeculation(u64 clocks)
+{
+    for (int i = 0; i < SERIAL_PORTS; i++)
+    {
+        if (!m_cables[i]->IsSpeculative())
+            continue;
+
+        m_cables[i]->EndSpeculation();
+        FlushCable(i, clocks);
+    }
+}
+
+SerialCable* SerialPorts::GetCable(int index)
+{
+    return m_cables[index];
+}
+
 void SerialPorts::SetTraceLogger(TraceLogger* trace_logger)
 {
     m_trace_logger = TraceLogger::Resolve(trace_logger);
@@ -126,6 +210,17 @@ void SerialPorts::Reset()
         m_uart[i]->Reset();
         m_links[i]->Reset();
         m_modem_outputs[i] = 0;
+
+        if (!m_cables[i]->IsAttached())
+            continue;
+
+        if (IsPortFree(i))
+        {
+            m_cables[i]->Reset();
+            m_uart[i]->SetModemInputs(m_cables[i]->GetInputs());
+        }
+        else
+            m_cables[i]->Detach();
     }
 
     m_mouse->Reset();
@@ -166,6 +261,12 @@ void SerialPorts::Write(u16 port, u8 value, u64 clocks)
 
     Synchronize(clocks);
 
+    bool cable = m_cables[index]->IsAttached();
+    bool idle = !m_uart[index]->GetState()->tsr_full;
+
+    if (cable)
+        BeginCableWrite(index, reg);
+
     if (unlikely(m_trace_logger->IsEnabled(TRACE_SERIAL)))
         WriteTraced(index, reg, value, clocks);
     else
@@ -173,6 +274,9 @@ void SerialPorts::Write(u16 port, u8 value, u64 clocks)
 
     if (reg == 4)
         UpdateModemLines(index, clocks);
+
+    if (cable)
+        EndCableWrite(index, reg, idle, clocks);
 
     UpdateIRQ();
     UpdateEvent();
@@ -220,19 +324,17 @@ void SerialPorts::Synchronize(u64 clocks)
         u8 value = 0;
 
         if (next == m_uart[0]->GetNextEventClocks())
-        {
-            if (m_uart[0]->HandleEvent(next, value))
-                Transmitted(0, value, next);
-        }
+            HandleUART(0, next);
         else if (next == m_uart[1]->GetNextEventClocks())
-        {
-            if (m_uart[1]->HandleEvent(next, value))
-                Transmitted(1, value, next);
-        }
+            HandleUART(1, next);
         else if (next == m_links[0]->GetNextEventClocks())
             m_links[0]->HandleEvent(next);
         else if (next == m_links[1]->GetNextEventClocks())
             m_links[1]->HandleEvent(next);
+        else if (next == m_cables[0]->GetNextEventClocks())
+            HandleCable(0, next);
+        else if (next == m_cables[1]->GetNextEventClocks())
+            HandleCable(1, next);
         else if (m_mouse->HandleEvent(next, value))
         {
             m_uart[0]->Receive(value, k_serial_mouse_data_bits, k_serial_mouse_divisor, next);
@@ -252,7 +354,90 @@ u64 SerialPorts::GetNextClocks() const
 {
     u64 next = MIN(m_uart[0]->GetNextEventClocks(), m_uart[1]->GetNextEventClocks());
     next = MIN(next, MIN(m_links[0]->GetNextEventClocks(), m_links[1]->GetNextEventClocks()));
+    next = MIN(next, MIN(m_cables[0]->GetNextEventClocks(), m_cables[1]->GetNextEventClocks()));
     return m_mouse_attached ? MIN(next, m_mouse->GetNextEventClocks()) : next;
+}
+
+void SerialPorts::HandleUART(int index, u64 clocks)
+{
+    const UART::UART_State* state = m_uart[index]->GetState();
+    bool ended = state->tsr_full && (state->tx_clocks <= clocks);
+    u8 value = 0;
+    bool sent = m_uart[index]->HandleEvent(clocks, value);
+
+    if (ended && m_cables[index]->IsAttached())
+    {
+        m_cables[index]->EndCharacter(value, sent, clocks);
+
+        if (state->tsr_full)
+            m_cables[index]->StartCharacter(GetCableFormat(index));
+    }
+
+    if (sent)
+        Transmitted(index, value, clocks);
+}
+
+void SerialPorts::HandleCable(int index, u64 clocks)
+{
+    bool transmitting = m_uart[index]->GetState()->tsr_full;
+    u8 value = m_cables[index]->TakeReceived(m_uart[index]->GetCharacterClocks(), transmitting);
+    m_uart[index]->ReceiveLinked(value, clocks);
+
+    if (unlikely(m_trace_logger->IsEventEnabled(TRACE_SERIAL, TRACE_SERIAL_RECEIVE)))
+        TraceEvent(TRACE_SERIAL_RECEIVE, index, 0, value, 0);
+}
+
+SerialCable::SerialCable_Format SerialPorts::GetCableFormat(int index) const
+{
+    u8 lcr = m_uart[index]->GetState()->lcr;
+    SerialCable::SerialCable_Format format;
+    format.baud = MAX(k_uart_clock / (16 * m_uart[index]->GetDivisor()), (u32)1);
+    format.data_bits = 5 + (lcr & 0x03);
+    format.stop_half_bits = (lcr & 0x04) == 0 ? 2 : (format.data_bits == 5 ? 3 : 4);
+
+    if ((lcr & 0x08) == 0)
+        format.parity = SERIAL_CABLE_PARITY_NONE;
+    else if ((lcr & 0x20) != 0)
+        format.parity = (lcr & 0x10) != 0 ? SERIAL_CABLE_PARITY_SPACE : SERIAL_CABLE_PARITY_MARK;
+    else
+        format.parity = (lcr & 0x10) != 0 ? SERIAL_CABLE_PARITY_EVEN : SERIAL_CABLE_PARITY_ODD;
+
+    return format;
+}
+
+void SerialPorts::BeginCableWrite(int index, u8 reg)
+{
+    const UART::UART_State* state = m_uart[index]->GetState();
+
+    if ((reg == 0) && ((state->lcr & 0x80) == 0) && ((state->fcr & 0x01) == 0))
+        m_cables[index]->LimitRestored(state->tsr_full ? 1 : 0);
+}
+
+void SerialPorts::EndCableWrite(int index, u8 reg, bool idle, u64 clocks)
+{
+    const UART::UART_State* state = m_uart[index]->GetState();
+
+    if (idle && state->tsr_full)
+        m_cables[index]->StartCharacter(GetCableFormat(index));
+
+    if (reg == 2)
+        m_cables[index]->LimitRestored(state->tx_count + (state->tsr_full ? 1 : 0));
+
+    if (((reg == 3) && ((state->lcr & 0x40) != 0)) || (reg == 4))
+        FlushCable(index, clocks);
+    else if (reg == 3)
+        m_cables[index]->SetBreak(false, clocks);
+}
+
+void SerialPorts::FlushCable(int index, u64 clocks)
+{
+    const UART::UART_State* state = m_uart[index]->GetState();
+
+    if (!state->tsr_full && ((state->lcr & 0x80) == 0))
+        m_cables[index]->SetFormat(GetCableFormat(index), clocks);
+
+    m_cables[index]->SetLines(m_uart[index]->GetModemOutputs(), clocks);
+    m_cables[index]->SetBreak(((state->lcr & 0x40) != 0) && !m_uart[index]->IsLoopback(), clocks);
 }
 
 void SerialPorts::Transmitted(int index, u8 value, u64 clocks)
@@ -292,6 +477,9 @@ void SerialPorts::UpdateModemLines(int index, u64 clocks)
 
     if (m_links[index]->GetKind() != SERIAL_LINK_NONE)
         m_links[index]->SetOutputs(outputs, clocks);
+
+    if (m_cables[index]->IsAttached())
+        FlushCable(index, clocks);
 }
 
 void SerialPorts::UpdateIRQ()
@@ -379,7 +567,36 @@ void SerialPorts::LoadState(std::istream& stream, int version)
     for (int i = 0; i < SERIAL_PORTS; i++)
         m_pic->SetIRQLine(k_serial_ports_irq[i], m_irq[i]);
 
+    LoadCables();
+    UpdateIRQ();
     UpdateEvent();
+}
+
+void SerialPorts::LoadCables()
+{
+    for (int i = 0; i < SERIAL_PORTS; i++)
+    {
+        SerialCable* cable = m_cables[i];
+
+        if (!IsPortFree(i))
+        {
+            cable->Detach();
+            continue;
+        }
+
+        if (cable->RestoreCheckpoint())
+            continue;
+
+        m_uart[i]->SetModemInputs(cable->GetInputs());
+
+        if (!cable->IsAttached())
+            continue;
+
+        const UART::UART_State* state = m_uart[i]->GetState();
+        cable->Restart(state->tx_count + (state->tsr_full ? 1 : 0));
+        cable->StartCharacter(GetCableFormat(i));
+        FlushCable(i, m_scheduler->GetClocks());
+    }
 }
 
 void SerialPorts::Serialize(StateSerializer& serializer)
