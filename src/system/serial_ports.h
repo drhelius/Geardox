@@ -81,6 +81,8 @@ private:
     SerialCable::SerialCable_Format GetCableFormat(int index) const;
     void BeginCableWrite(int index, u8 reg);
     void EndCableWrite(int index, u8 reg, bool idle, u64 clocks);
+    void StartCableCharacter(int index, u64 clocks);
+    void FlushCableFormat(int index, u64 clocks);
     void FlushCable(int index, u64 clocks);
     void LoadCables();
     void Transmitted(int index, u8 value, u64 clocks);

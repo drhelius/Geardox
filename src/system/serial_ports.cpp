@@ -118,7 +118,7 @@ bool SerialPorts::IsPortFree(int index) const
 void SerialPorts::AttachCable(int index, u64 clocks)
 {
     m_cables[index]->Attach();
-    m_cables[index]->StartCharacter(GetCableFormat(index));
+    StartCableCharacter(index, clocks);
     FlushCable(index, clocks);
 }
 
@@ -183,6 +183,7 @@ void SerialPorts::EndSpeculation(u64 clocks)
             continue;
 
         m_cables[i]->EndSpeculation();
+        FlushCableFormat(i, clocks);
         FlushCable(i, clocks);
     }
 }
@@ -370,7 +371,7 @@ void SerialPorts::HandleUART(int index, u64 clocks)
         m_cables[index]->EndCharacter(value, sent, clocks);
 
         if (state->tsr_full)
-            m_cables[index]->StartCharacter(GetCableFormat(index));
+            StartCableCharacter(index, clocks);
     }
 
     if (sent)
@@ -418,7 +419,7 @@ void SerialPorts::EndCableWrite(int index, u8 reg, bool idle, u64 clocks)
     const UART::UART_State* state = m_uart[index]->GetState();
 
     if (idle && state->tsr_full)
-        m_cables[index]->StartCharacter(GetCableFormat(index));
+        StartCableCharacter(index, clocks);
 
     if (reg == 2)
         m_cables[index]->LimitRestored(state->tx_count + (state->tsr_full ? 1 : 0));
@@ -429,12 +430,24 @@ void SerialPorts::EndCableWrite(int index, u8 reg, bool idle, u64 clocks)
         m_cables[index]->SetBreak(false, clocks);
 }
 
+void SerialPorts::StartCableCharacter(int index, u64 clocks)
+{
+    m_cables[index]->StartCharacter(GetCableFormat(index));
+    FlushCableFormat(index, clocks);
+}
+
+void SerialPorts::FlushCableFormat(int index, u64 clocks)
+{
+    if ((m_uart[index]->GetState()->lcr & 0x80) == 0)
+        m_cables[index]->SetFormat(GetCableFormat(index), clocks);
+}
+
 void SerialPorts::FlushCable(int index, u64 clocks)
 {
     const UART::UART_State* state = m_uart[index]->GetState();
 
-    if (!state->tsr_full && ((state->lcr & 0x80) == 0))
-        m_cables[index]->SetFormat(GetCableFormat(index), clocks);
+    if (!state->tsr_full)
+        FlushCableFormat(index, clocks);
 
     m_cables[index]->SetLines(m_uart[index]->GetModemOutputs(), clocks);
     m_cables[index]->SetBreak(((state->lcr & 0x40) != 0) && !m_uart[index]->IsLoopback(), clocks);
@@ -594,7 +607,7 @@ void SerialPorts::LoadCables()
 
         const UART::UART_State* state = m_uart[i]->GetState();
         cable->Restart(state->tx_count + (state->tsr_full ? 1 : 0));
-        cable->StartCharacter(GetCableFormat(i));
+        StartCableCharacter(i, m_scheduler->GetClocks());
         FlushCable(i, m_scheduler->GetClocks());
     }
 }
